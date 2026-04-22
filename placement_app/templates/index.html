@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlaceIQ — Placement Prediction System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── RESET & VARIABLES ──────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #070a12;
+    --surface:  #0d1120;
+    --card:     #111827;
+    --border:   #1e2d47;
+    --border2:  #243350;
+
+    --cyan:     #00e5ff;
+    --teal:     #00b4d8;
+    --violet:   #7c3aed;
+    --pink:     #f72585;
+    --gold:     #f4a261;
+    --green:    #06d6a0;
+    --red:      #ff4d6d;
+
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --subtle:   #334155;
+
+    --radius:   14px;
+    --glow-c:   0 0 30px rgba(0,229,255,.18);
+    --glow-v:   0 0 30px rgba(124,58,237,.25);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── ANIMATED BACKGROUND ──────────────────────────────────────── */
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+  }
+  .bg-orb {
+    position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0;
+  }
+  .orb1 { width: 500px; height: 500px; background: rgba(124,58,237,.12); top: -100px; right: -100px; }
+  .orb2 { width: 400px; height: 400px; background: rgba(0,229,255,.07); bottom: -100px; left: -100px; }
+  .orb3 { width: 300px; height: 300px; background: rgba(247,37,133,.07); top: 40%; left: 30%; }
+
+  /* ── LAYOUT ───────────────────────────────────────────────────── */
+  .shell {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto; padding: 0 24px 80px;
+  }
+
+  /* ── HEADER ───────────────────────────────────────────────────── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 32px 0 48px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+    animation: fadeDown .6s ease both;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px; font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .logo span { font-weight: 400; opacity: .6; }
+  .badge-accuracy {
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    background: rgba(0,229,255,.08); border: 1px solid rgba(0,229,255,.2);
+    color: var(--cyan); padding: 6px 14px; border-radius: 100px;
+  }
+
+  /* ── NAV TABS ─────────────────────────────────────────────────── */
+  .nav-tabs {
+    display: flex; gap: 4px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 5px;
+    width: fit-content; margin-bottom: 40px;
+    animation: fadeUp .6s .1s ease both;
+  }
+  .tab-btn {
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+    background: none; border: none; color: var(--muted);
+    padding: 9px 20px; border-radius: 10px; cursor: pointer; transition: all .2s;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(0,229,255,.15), rgba(124,58,237,.15));
+    color: var(--cyan); border: 1px solid rgba(0,229,255,.2);
+  }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* ── PANELS ───────────────────────────────────────────────────── */
+  .panel { display: none; animation: fadeUp .4s ease both; }
+  .panel.active { display: block; }
+
+  /* ── CARD ─────────────────────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+    margin-bottom: 22px;
+  }
+
+  /* ── FORM GRID ────────────────────────────────────────────────── */
+  .form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  .form-group label {
+    font-size: 11px; font-weight: 500; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .form-group input, .form-group select {
+    background: var(--surface); border: 1px solid var(--border2);
+    color: var(--text); border-radius: 10px; padding: 11px 14px;
+    font-family: 'Inter', sans-serif; font-size: 14px;
+    transition: border-color .2s, box-shadow .2s;
+    appearance: none;
+  }
+  .form-group input:focus, .form-group select:focus {
+    outline: none; border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(0,229,255,.08);
+  }
+  .form-group select option { background: var(--card); }
+
+  /* ── SKILLS GRID ──────────────────────────────────────────────── */
+  .skills-wrap {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    margin-top: 6px;
+  }
+  .skill-chip {
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    border: 1px solid var(--border2); border-radius: 8px;
+    padding: 6px 13px; background: var(--surface); color: var(--muted);
+    cursor: pointer; transition: all .18s; user-select: none;
+  }
+  .skill-chip.selected {
+    background: rgba(0,229,255,.1); border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .skill-chip:hover:not(.selected) { border-color: var(--subtle); color: var(--text); }
+
+  /* ── SUBMIT BTN ───────────────────────────────────────────────── */
+  .btn-predict {
+    margin-top: 28px; width: 100%;
+    font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: .5px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    border: none; color: #fff; padding: 15px 32px;
+    border-radius: var(--radius); cursor: pointer;
+    transition: opacity .2s, transform .15s;
+    position: relative; overflow: hidden;
+  }
+  .btn-predict:hover { opacity: .9; transform: translateY(-1px); }
+  .btn-predict:active { transform: translateY(0); }
+  .btn-predict .spinner {
+    display: none; width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+    border-radius: 50%; animation: spin .7s linear infinite;
+    margin: 0 auto;
+  }
+  .btn-predict.loading .btn-text { display: none; }
+  .btn-predict.loading .spinner { display: block; }
+
+  /* ── RESULT SECTION ───────────────────────────────────────────── */
+  #result { display: none; }
+
+  /* ── SCORE HERO ───────────────────────────────────────────────── */
+  .score-hero {
+    display: flex; align-items: center; gap: 36px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 36px 36px;
+    margin-bottom: 20px; flex-wrap: wrap;
+    animation: fadeUp .4s ease both;
+  }
+  .score-ring-wrap {
+    position: relative; flex-shrink: 0;
+    width: 160px; height: 160px;
+  }
+  .score-ring-wrap svg { transform: rotate(-90deg); }
+  .score-ring-bg { stroke: var(--border); fill: none; }
+  .score-ring-fg {
+    fill: none; stroke-linecap: round;
+    transition: stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1);
+    stroke-dasharray: 440;
+    stroke-dashoffset: 440;
+  }
+  .score-ring-text {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .score-num {
+    font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800;
+    line-height: 1;
+  }
+  .score-label {
+    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--muted); margin-top: 4px;
+  }
+  .score-info { flex: 1; min-width: 200px; }
+  .verdict-tag {
+    font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .verdict-sub { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  .score-breakdown {
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .breakdown-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 16px;
+  }
+  .breakdown-item .bi-label {
+    font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .breakdown-item .bi-val {
+    font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500;
+  }
+
+  /* ── SALARY BANNER ────────────────────────────────────────────── */
+  .salary-banner {
+    background: linear-gradient(135deg, rgba(6,214,160,.08), rgba(0,229,255,.06));
+    border: 1px solid rgba(6,214,160,.25);
+    border-radius: var(--radius); padding: 20px 28px;
+    display: flex; align-items: center; gap: 16px; margin-bottom: 20px;
+    animation: fadeUp .45s ease both;
+  }
+  .salary-icon { font-size: 32px; }
+  .salary-yearly {
+    font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800;
+    color: var(--green);
+  }
+  .salary-monthly { font-size: 13px; color: var(--muted); }
+
+  /* ── INSIGHTS GRID ────────────────────────────────────────────── */
+  .insights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 680px) { .insights-grid { grid-template-columns: 1fr; } }
+
+  .insight-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .insight-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px;
+  }
+  .insight-dot.pos { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .insight-dot.neg { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .insight-text { font-size: 13px; color: var(--text); flex: 1; }
+  .insight-delta {
+    font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500;
+    flex-shrink: 0;
+  }
+  .insight-delta.pos { color: var(--green); }
+  .insight-delta.neg { color: var(--red); }
+
+  /* ── RECOMMENDATIONS ──────────────────────────────────────────── */
+  .reco-list { display: flex; flex-direction: column; gap: 10px; }
+  .reco-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    font-size: 14px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+  }
+  .reco-arrow { color: var(--cyan); font-size: 16px; flex-shrink: 0; }
+
+  /* ── COMPARISON BARS ──────────────────────────────────────────── */
+  .compare-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .compare-label { width: 100px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .compare-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 100px; overflow: hidden; position: relative; }
+  .compare-bar { height: 100%; border-radius: 100px; transition: width 1s ease; }
+  .compare-bar.you { background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+  .compare-bar.avg { background: var(--subtle); }
+  .compare-vals { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); width: 80px; text-align: right; }
+
+  /* ── STATS PANEL ──────────────────────────────────────────────── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+  .stat-box .s-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .stat-box .s-val {
+    font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .stat-box .s-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .companies-list { display: flex; flex-direction: column; gap: 8px; }
+  .company-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border-radius: 8px; padding: 10px 14px;
+  }
+  .company-name { font-size: 14px; }
+  .company-count {
+    font-family: 'DM Mono', monospace; font-size: 12px; color: var(--cyan);
+    background: rgba(0,229,255,.08); border: 1px solid rgba(0,229,255,.15);
+    padding: 2px 10px; border-radius: 100px;
+  }
+
+  .intern-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .intern-n { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); width: 80px; }
+  .intern-track { flex: 1; height: 8px; background: var(--border); border-radius: 100px; overflow: hidden; }
+  .intern-fill { height: 100%; background: linear-gradient(90deg, var(--teal), var(--cyan)); border-radius: 100px; }
+  .intern-pct { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--cyan); width: 45px; text-align: right; }
+
+  /* ── LOADING OVERLAY ──────────────────────────────────────────── */
+  #loading-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 20px; transition: opacity .4s;
+  }
+  #loading-overlay .lo-logo {
+    font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  #loading-overlay .lo-msg { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--muted); }
+  .lo-bar-wrap { width: 220px; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .lo-bar { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--violet)); animation: loadbar 2s ease-in-out infinite; }
+
+  /* ── ANIMATIONS ───────────────────────────────────────────────── */
+  @keyframes fadeUp   { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+  @keyframes fadeDown { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:none; } }
+  @keyframes spin     { to { transform: rotate(360deg); } }
+  @keyframes pulse    { 0%,100% { opacity:1; } 50% { opacity:.5; } }
+  @keyframes loadbar  { 0% { transform:translateX(-100%); } 100% { transform:translateX(300%); } }
+
+  /* ── MISC ─────────────────────────────────────────────────────── */
+  .section-sep { height: 1px; background: var(--border); margin: 24px 0; }
+  .text-cyan { color: var(--cyan); }
+  .text-green { color: var(--green); }
+  .text-red { color: var(--red); }
+  .text-gold { color: var(--gold); }
+  select { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay">
+  <div class="lo-logo">PlaceIQ</div>
+  <div class="lo-bar-wrap"><div class="lo-bar"></div></div>
+  <div class="lo-msg">Initialising ML models…</div>
+</div>
+
+<div class="bg-grid"></div>
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+<div class="bg-orb orb3"></div>
+
+<div class="shell">
+  <!-- Header -->
+  <header>
+    <div class="logo">Place<span>IQ</span></div>
+    <div class="badge-accuracy">Model Accuracy: <strong id="acc-val">—</strong>%</div>
+  </header>
+
+  <!-- Nav Tabs -->
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('predict')">⚡ Predict</button>
+    <button class="tab-btn" onclick="switchTab('stats')">📊 Statistics</button>
+  </div>
+
+  <!-- ── PREDICT PANEL ── -->
+  <div id="panel-predict" class="panel active">
+
+    <!-- Form Card -->
+    <div class="card" style="animation: fadeUp .5s ease both;">
+      <div class="card-title">Student Profile</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="f-name" placeholder="e.g. Aryan Sharma" />
+        </div>
+        <div class="form-group">
+          <label>Gender</label>
+          <select id="f-gender">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Passout Year</label>
+          <input type="number" id="f-year" value="2025" min="2020" max="2030" />
+        </div>
+        <div class="form-group">
+          <label>Backlogs</label>
+          <input type="number" id="f-backlogs" value="0" min="0" max="20" />
+        </div>
+        <div class="form-group">
+          <label>Internships</label>
+          <input type="number" id="f-internships" value="0" min="0" max="10" />
+        </div>
+        <div class="form-group">
+          <label>Projects Completed</label>
+          <input type="number" id="f-projects" value="0" min="0" max="50" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Skills Card -->
+    <div class="card" style="animation: fadeUp .5s .08s ease both;">
+      <div class="card-title">Skills — click to select</div>
+      <div class="skills-wrap" id="skills-wrap">
+        {% for skill in skills %}
+        <div class="skill-chip" onclick="toggleSkill(this)" data-skill="{{ skill }}">{{ skill }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Predict Button -->
+    <button class="btn-predict" id="predict-btn" onclick="runPredict()">
+      <span class="btn-text">Generate Placement Report</span>
+      <div class="spinner"></div>
+    </button>
+
+    <!-- Result -->
+    <div id="result">
+      <div class="section-sep" style="margin-top:36px;"></div>
+
+      <!-- Score Hero -->
+      <div class="score-hero" id="score-hero">
+        <div class="score-ring-wrap">
+          <svg width="160" height="160" viewBox="0 0 160 160">
+            <circle class="score-ring-bg" cx="80" cy="80" r="70" stroke-width="10"/>
+            <circle class="score-ring-fg" id="ring-fg" cx="80" cy="80" r="70" stroke-width="10" stroke="url(#ringGrad)"/>
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00e5ff"/>
+                <stop offset="100%" stop-color="#7c3aed"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="score-ring-text">
+            <div class="score-num" id="score-num">0</div>
+            <div class="score-label">Score</div>
+          </div>
+        </div>
+
+        <div class="score-info">
+          <div class="verdict-tag" id="verdict-tag">—</div>
+          <div class="verdict-sub" id="verdict-sub">—</div>
+          <div class="score-breakdown">
+            <div class="breakdown-item">
+              <div class="bi-label">ML Score</div>
+              <div class="bi-val text-cyan" id="ml-score">—</div>
+            </div>
+            <div class="breakdown-item">
+              <div class="bi-label">Rule Adj.</div>
+              <div class="bi-val" id="rule-adj">—</div>
+            </div>
+            <div class="breakdown-item">
+              <div class="bi-label">Final</div>
+              <div class="bi-val text-cyan" id="final-score">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Salary Banner -->
+      <div class="salary-banner" id="salary-banner" style="display:none;">
+        <div class="salary-icon">💰</div>
+        <div>
+          <div class="salary-yearly" id="salary-yearly">—</div>
+          <div class="salary-monthly" id="salary-monthly">—</div>
+        </div>
+      </div>
+
+      <!-- Insights + Recommendations -->
+      <div class="insights-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title">Rule Insights</div>
+          <div id="rule-insights"></div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-title">Recommendations</div>
+          <div class="reco-list" id="reco-list"></div>
+        </div>
+      </div>
+
+      <!-- Comparison -->
+      <div class="card" style="margin-top:20px;">
+        <div class="card-title">Your Profile vs Average Placed Student</div>
+        <div id="compare-section"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STATS PANEL ── -->
+  <div id="panel-stats" class="panel">
+    <div id="stats-content">
+      <div style="text-align:center;padding:60px;color:var(--muted);font-family:'DM Mono',monospace;">Loading statistics…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Accuracy badge ────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('acc-val').textContent = '{{ accuracy }}';
+  setTimeout(() => {
+    const ov = document.getElementById('loading-overlay');
+    ov.style.opacity = '0';
+    setTimeout(() => ov.remove(), 400);
+  }, 900);
+});
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i === 0 && name==='predict') || (i===1 && name==='stats'));
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'stats') loadStats();
+}
+
+// ── Skill selection ───────────────────────────────────────────────────────────
+function toggleSkill(el) { el.classList.toggle('selected'); }
+function getSkills() {
+  return [...document.querySelectorAll('.skill-chip.selected')].map(e => e.dataset.skill);
+}
+
+// ── Predict ───────────────────────────────────────────────────────────────────
+async function runPredict() {
+  const btn = document.getElementById('predict-btn');
+  btn.classList.add('loading');
+
+  const payload = {
+    name:        document.getElementById('f-name').value || 'Student',
+    gender:      document.getElementById('f-gender').value,
+    year:        +document.getElementById('f-year').value,
+    backlogs:    +document.getElementById('f-backlogs').value,
+    internships: +document.getElementById('f-internships').value,
+    projects:    +document.getElementById('f-projects').value,
+    skills:      getSkills(),
+  };
+
+  const res = await fetch('/predict', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const d = await res.json();
+  btn.classList.remove('loading');
+  renderResult(d, payload);
+}
+
+function renderResult(d, payload) {
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('result').scrollIntoView({behavior:'smooth', block:'start'});
+
+  // Ring animation
+  const circumference = 440;
+  const offset = circumference - (d.final_score / 100) * circumference;
+  const fg = document.getElementById('ring-fg');
+  fg.style.strokeDashoffset = circumference;
+  setTimeout(() => { fg.style.strokeDashoffset = offset; }, 80);
+
+  // Color by level
+  const colours = {high:'#06d6a0', good:'#00e5ff', moderate:'#f4a261', low:'#ff4d6d'};
+  const c = colours[d.verdict_level] || '#00e5ff';
+  fg.style.stroke = `url(#ringGrad)`;
+  document.getElementById('score-num').style.color = c;
+
+  // Score numbers (counter animation)
+  animCount('score-num', 0, d.final_score, 1200, '%');
+  document.getElementById('ml-score').textContent = d.ml_prob + '%';
+  const adj = d.bonus;
+  const adjEl = document.getElementById('rule-adj');
+  adjEl.textContent = (adj >= 0 ? '+' : '') + adj + '%';
+  adjEl.className = 'bi-val ' + (adj >= 0 ? 'text-green' : 'text-red');
+  document.getElementById('final-score').textContent = d.final_score + '%';
+
+  // Verdict
+  const vt = document.getElementById('verdict-tag');
+  vt.textContent = d.verdict;
+  vt.style.color = c;
+  document.getElementById('verdict-sub').textContent = d.verdict_sub;
+
+  // Salary
+  const sb = document.getElementById('salary-banner');
+  if (d.estimated_salary > 0) {
+    sb.style.display = 'flex';
+    document.getElementById('salary-yearly').textContent = '₹ ' + d.estimated_salary.toLocaleString('en-IN') + ' / year';
+    document.getElementById('salary-monthly').textContent = '₹ ' + Math.round(d.estimated_salary/12).toLocaleString('en-IN') + ' per month (estimated)';
+  } else {
+    sb.style.display = 'none';
+  }
+
+  // Insights
+  const ins = document.getElementById('rule-insights');
+  ins.innerHTML = '';
+  if (d.rule_messages.length === 0) {
+    ins.innerHTML = '<p style="color:var(--muted);font-size:13px;">No specific rules triggered.</p>';
+  } else {
+    const wrap = document.createElement('div');
+    wrap.className = 'insights-grid';
+    wrap.style.gridTemplateColumns = '1fr';
+    d.rule_messages.forEach(m => {
+      wrap.innerHTML += `
+        <div class="insight-item">
+          <div class="insight-dot ${m.positive?'pos':'neg'}"></div>
+          <div class="insight-text">${m.text}</div>
+          <div class="insight-delta ${m.positive?'pos':'neg'}">${m.delta}</div>
+        </div>`;
+    });
+    ins.appendChild(wrap);
+  }
+
+  // Recommendations
+  const rl = document.getElementById('reco-list');
+  rl.innerHTML = '';
+  if (d.recommendations.length === 0) {
+    rl.innerHTML = '<p style="color:var(--muted);font-size:13px;">No additional recommendations.</p>';
+  } else {
+    d.recommendations.forEach(r => {
+      rl.innerHTML += `<div class="reco-item"><span class="reco-arrow">→</span>${r}</div>`;
+    });
+  }
+
+  // Comparison
+  const cs = document.getElementById('compare-section');
+  const maxI = Math.max(payload.internships, d.avg_internships, 5);
+  const maxP = Math.max(payload.projects, d.avg_projects, 10);
+  cs.innerHTML = `
+    <div class="compare-row">
+      <div class="compare-label">Internships</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <span style="font-size:11px;color:var(--cyan);width:30px;">You</span>
+          <div class="compare-bar-wrap"><div class="compare-bar you" style="width:${(payload.internships/maxI)*100}%"></div></div>
+          <span class="compare-vals">${payload.internships}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:11px;color:var(--muted);width:30px;">Avg</span>
+          <div class="compare-bar-wrap"><div class="compare-bar avg" style="width:${(d.avg_internships/maxI)*100}%"></div></div>
+          <span class="compare-vals">${d.avg_internships}</span>
+        </div>
+      </div>
+    </div>
+    <div class="compare-row" style="margin-bottom:0;">
+      <div class="compare-label">Projects</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <span style="font-size:11px;color:var(--cyan);width:30px;">You</span>
+          <div class="compare-bar-wrap"><div class="compare-bar you" style="width:${(payload.projects/maxP)*100}%"></div></div>
+          <span class="compare-vals">${payload.projects}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:11px;color:var(--muted);width:30px;">Avg</span>
+          <div class="compare-bar-wrap"><div class="compare-bar avg" style="width:${(d.avg_projects/maxP)*100}%"></div></div>
+          <span class="compare-vals">${d.avg_projects}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+let statsLoaded = false;
+async function loadStats() {
+  if (statsLoaded) return;
+  const res = await fetch('/stats');
+  const d = await res.json();
+  statsLoaded = true;
+
+  const internBars = Object.entries(d.placement_by_internship).map(([n, pct]) => `
+    <div class="intern-bar-row">
+      <div class="intern-n">${n} internship${n==1?'':'s'}</div>
+      <div class="intern-track"><div class="intern-fill" style="width:${pct}%"></div></div>
+      <div class="intern-pct">${pct}%</div>
+    </div>`).join('');
+
+  const companyRows = Object.entries(d.top_companies).map(([name, count]) => `
+    <div class="company-row">
+      <span class="company-name">${name}</span>
+      <span class="company-count">${count}</span>
+    </div>`).join('');
+
+  document.getElementById('stats-content').innerHTML = `
+    <div class="stats-grid" style="animation:fadeUp .4s ease both;">
+      <div class="stat-box">
+        <div class="s-label">Total Students</div>
+        <div class="s-val">${d.total.toLocaleString()}</div>
+      </div>
+      <div class="stat-box">
+        <div class="s-label">Placed</div>
+        <div class="s-val">${d.placed.toLocaleString()}</div>
+        <div class="s-sub">${d.placed_pct}% placement rate</div>
+      </div>
+      <div class="stat-box">
+        <div class="s-label">Avg Salary</div>
+        <div class="s-val">₹${(d.avg_salary/100000).toFixed(1)}L</div>
+        <div class="s-sub">per year</div>
+      </div>
+      <div class="stat-box">
+        <div class="s-label">Median Salary</div>
+        <div class="s-val">₹${(d.median_salary/100000).toFixed(1)}L</div>
+        <div class="s-sub">per year</div>
+      </div>
+    </div>
+
+    <div class="insights-grid" style="animation:fadeUp .4s .1s ease both;">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-title">Top Recruiting Companies</div>
+        <div class="companies-list">${companyRows}</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-title">Placement Rate by Internships</div>
+        ${internBars}
+      </div>
+    </div>`;
+}
+
+// ── Counter animation ─────────────────────────────────────────────────────────
+function animCount(id, from, to, dur, suffix='') {
+  const el = document.getElementById(id);
+  const start = performance.now();
+  function frame(now) {
+    const t = Math.min((now - start) / dur, 1);
+    const ease = t < .5 ? 2*t*t : -1+(4-2*t)*t;
+    el.textContent = (from + (to-from)*ease).toFixed(1) + suffix;
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
